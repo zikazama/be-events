@@ -17,6 +17,7 @@ services:
     restart: unless-stopped
 
   be-events:
+    image: ${IMAGE:-be-events:local}
     build: .
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-compose-secret}
