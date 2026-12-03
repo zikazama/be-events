@@ -17,6 +17,9 @@ permissions:
 env:
   PYTHON_VERSION: "3.12"
   SONAR_HOST_URL: https://sonarcloud.io
+  IMAGE_NAME: be-events
+  APP_PORT: "8002"
+  HEALTH_PATH: /api/events/health/
 
 jobs:
   ci:
@@ -65,6 +68,9 @@ jobs:
     name: Build & push image
     needs: ci
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -76,11 +82,20 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Image metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/be-events
+          images: |
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
+            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest
             type=sha,format=long
@@ -106,12 +121,12 @@ jobs:
       - name: Pull image, migrate & restart service
         run: |
           set -e
-          cd "$HOME/kebudayaan-apps/be-events"
+          cd "$HOME/kebudayaan-apps/${{ env.IMAGE_NAME }}"
           cp "$GITHUB_WORKSPACE/compose.yaml" compose.yaml
-          export IMAGE="docker.io/${{ secrets.DOCKERHUB_USERNAME }}/be-events:${{ github.sha }}"
+          export IMAGE="ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
           docker compose pull
           docker compose up -d --no-build --remove-orphans
           docker image prune -f
           sleep 15
-          curl -fsS http://127.0.0.1:8002/api/events/health/ > /dev/null
+          curl -fsS "http://127.0.0.1:${{ env.APP_PORT }}${{ env.HEALTH_PATH }}" > /dev/null
           echo "deploy ok"
