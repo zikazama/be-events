@@ -1,0 +1,7 @@
+# Normalize line endings so the image builds the same on Linux and Windows.
+# Shell scripts keep LF even when checked out on Windows (core.autocrlf=true).
+* text=auto eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
